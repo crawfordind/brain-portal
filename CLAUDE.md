@@ -484,6 +484,45 @@ truth. Design and roadmap: `docs/plans/2026-09-25-note-lenses-design.md`.
   toolbar); it stays mounted and hidden while a lens is shown.
 - A note with nothing structured shows no strip at all. No tables, no migration.
 
+### Templates (`/templates`)
+
+A template is a note to start from: sections, filler text in italics to type
+over, checklists, tables, and blanks filled in when it is used. Five neutral
+templates are built in (weekly operations meeting, meeting notes, project
+brief, incident report, decision record). Code: `src/lib/templates/`
+(`types.ts` imports nothing; `engine.ts` and `builtins.ts` are pure),
+`/api/templates/*`, `src/components/templates/`, MCP module `templates`.
+
+- **The engine is pure** (`renderTemplate`): `{{date}}` (`:iso|short|long`,
+  `{{date+7}}`), `{{weekday}}`, `{{time}}`, `{{week}}`, `{{week_start}}`,
+  `{{month}}`, `{{year}}`, `{{project}}`, and `{{ask:Label|suggestion}}` for a
+  blank the person fills in. Dates are in the writer's zone. Unknown tokens are
+  left as written; answers are escaped when the body is HTML.
+- **Built-ins live in code, saved templates in `note_templates`.** Customize
+  copies a built-in into the account (`based_on`), which then hides the
+  original. **Save as template** on any note turns it into one (HTML is
+  converted to markdown).
+- **Using one** (`POST /api/templates/[id]/use`, MCP
+  `create_note_from_template`) writes an ordinary note with
+  `metadata.template`; the sweeper indexes it like any other.
+- **The editor** (`/templates/new`) writes the markdown for you: Insert
+  Section, Filler, Checklist, Table, date variables and named blanks, with a
+  Preview of today's note.
+- **Migration**: `applyTemplatesMigration`, run by `npm run db:migrate`.
+  Without it the built-ins still work and saving answers 503 with that hint.
+
+### Tables on phones
+
+Tables reflow into one card per row when their container is narrow (36rem):
+the first cell is the card's heading and every other cell sits indented under
+it with its column name. Nothing to switch on. `src/lib/tables/responsive.ts`
+(pure) decides which tables qualify (a header row, 3+ columns, 2+ rows) and
+labels cells for the read-only renderers (chat, markdown, public pages) after
+sanitising; the editor does the same with decorations
+(`extensions/responsive-tables.ts`). The CSS is `src/styles/tables.css`, a
+container query on `.bp-tables-adapt`, so a narrow chat panel on a desktop
+reflows too.
+
 ### Whiteboards (`/projects/<slug>/whiteboard`, `/notes/<slug>/whiteboard`)
 
 Every project has a whiteboard and so does every note. A project's board space
@@ -2004,19 +2043,20 @@ A full-featured MCP server that exposes Brain Portal's capabilities to Claude Co
 - `src/mcp/server.ts` - Main entry point (stdio transport, auth, registration)
 - `src/mcp/auth.ts` - API key authentication (SHA-256 hashed keys, scoped to users)
 - `src/mcp/db.ts` - Standalone Turso client (runs outside Next.js)
-- `src/mcp/tools/` - MCP tool implementations (59 tools; `index.ts` is the single
+- `src/mcp/tools/` - MCP tool implementations (61 tools; `index.ts` is the single
   registration point both transports and the catalog test use)
 - `src/mcp/resources/` - MCP resource providers (7 resources)
 - `src/mcp/prompts/` - MCP prompt templates (4 prompts)
 
-### Tools (59 total)
+### Tools (61 total)
 
 The 9 Operations tools are listed under *Operations Control Center*; the 4
 sharing tools (`share_note`, `unshare_note`, `list_note_shares`,
 `list_shared_notes`) under *Sharing Notes*.
 The 7 whiteboard tools (`list_whiteboards`, `get_whiteboard`,
 `add_whiteboard_items`, `update_whiteboard_items`, `delete_whiteboard_items`,
-`organize_whiteboard`, `convert_whiteboard_items`) under *Whiteboards*.
+`organize_whiteboard`, `convert_whiteboard_items`) under *Whiteboards*. The 2 template tools (`list_templates`,
+`create_note_from_template`) under *Templates*.
 
 | Tool | Description |
 |------|-------------|

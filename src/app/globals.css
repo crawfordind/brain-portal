@@ -3,6 +3,7 @@
 @import "../styles/safe-area.css";
 @import "../styles/nav.css";
 @import "../styles/surfaces.css";
+@import "../styles/tables.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -206,6 +207,40 @@
     margin: 0;
   }
 
+  /* The editor's own task items (TipTap 3 node view): <li data-checked> holding
+     a <label> with the checkbox, then a <div> with the text, as siblings and
+     without data-type. The rules above only matched the older shape, so every
+     checkbox in the editor sat on its own line above its text. */
+  ul[data-type="taskList"] > li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  ul[data-type="taskList"] > li > label {
+    flex: none;
+    display: flex;
+    align-items: center;
+    min-height: 1.75rem;
+    cursor: pointer;
+  }
+
+  ul[data-type="taskList"] > li > label > input[type="checkbox"] {
+    margin: 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    cursor: pointer;
+  }
+
+  ul[data-type="taskList"] > li > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  ul[data-type="taskList"] > li > div > p {
+    margin: 0;
+  }
+
   /* TipTap Editor Prose Styles */
   .prose {
     color: var(--foreground);
@@ -376,7 +411,7 @@
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04);
 }
 
-.table-node {
+:is(.table-node, .tableWrapper > table) {
   border-collapse: collapse;
   width: 100%;
   margin: 0;
@@ -384,8 +419,8 @@
   line-height: 1.5;
 }
 
-.table-node td,
-.table-node th {
+:is(.table-node, .tableWrapper > table) td,
+:is(.table-node, .tableWrapper > table) th {
   padding: 0.625rem 0.875rem;
   min-width: 80px;
   vertical-align: top;
@@ -395,18 +430,18 @@
 }
 
 /* Remove right border on last column */
-.table-node td:last-child,
-.table-node th:last-child {
+:is(.table-node, .tableWrapper > table) td:last-child,
+:is(.table-node, .tableWrapper > table) th:last-child {
   border-right: none;
 }
 
 /* Remove bottom border on last row */
-.table-node tbody tr:last-child td {
+:is(.table-node, .tableWrapper > table) tbody tr:last-child td {
   border-bottom: none;
 }
 
 /* Header row */
-.table-node th {
+:is(.table-node, .tableWrapper > table) th {
   background: var(--muted);
   font-weight: 600;
   text-align: left;
@@ -418,24 +453,24 @@
 }
 
 /* Zebra striping */
-.table-node tbody tr:nth-child(even) {
+:is(.table-node, .tableWrapper > table) tbody tr:nth-child(even) {
   background: color-mix(in srgb, var(--muted) 40%, transparent);
 }
 
 /* Row hover */
-.table-node tbody tr:hover {
+:is(.table-node, .tableWrapper > table) tbody tr:hover {
   background: color-mix(in srgb, var(--muted) 70%, transparent);
 }
 
 /* Selected cells */
-.table-node td.selectedCell,
-.table-node th.selectedCell {
+:is(.table-node, .tableWrapper > table) td.selectedCell,
+:is(.table-node, .tableWrapper > table) th.selectedCell {
   background: color-mix(in srgb, var(--primary) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 /* Column resize handle */
-.table-node .column-resize-handle {
+:is(.table-node, .tableWrapper > table) .column-resize-handle {
   position: absolute;
   right: -2px;
   top: 0;
@@ -727,6 +762,11 @@ mark[data-intent][data-note] {
   /* Checkboxes centre themselves in the taller writing line. */
   .bp-notebook-page li[data-type="taskItem"] > label > input[type="checkbox"] {
     margin-top: 0.5rem;
+  }
+
+  /* Same for the editor's own task items: the label spans one writing line. */
+  .bp-notebook-page ul[data-type="taskList"] > li > label {
+    min-height: var(--bp-line);
   }
 
   /* Images read as something pasted onto the page. */

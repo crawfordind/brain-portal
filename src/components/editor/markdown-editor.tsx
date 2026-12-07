@@ -46,6 +46,8 @@ import {
 import { Figure } from './extensions/figure';
 import { CenteredCursor } from './extensions/centered-cursor';
 import { Annotation } from './extensions/annotation';
+import { ResponsiveTables } from './extensions/responsive-tables';
+import { ADAPT_CLASS } from '@/lib/tables/responsive';
 import { ImageFloatingMenu } from './image-floating-menu';
 import { AnnotationToolbarButton, AnnotationBubbleMenu } from './annotation-menu';
 import { AttachmentPicker } from '@/components/attachments/attachment-picker';
@@ -164,6 +166,7 @@ export function MarkdownEditor({
       Figure,
       CenteredCursor,
       Annotation,
+      ResponsiveTables,
     ],
     content: initialContent,
     autofocus: autoFocus,
@@ -181,7 +184,9 @@ export function MarkdownEditor({
           "prose-pre:bg-muted prose-pre:border",
           "focus:outline-none min-h-[300px] px-4 py-3",
           // Ruled-paper styling; inert below the desktop breakpoint (globals.css)
-          "bp-notebook-page"
+          "bp-notebook-page",
+          // Tables become stacked cards when the editor is narrow (tables.css)
+          ADAPT_CLASS
         ),
       },
     },

@@ -10,6 +10,7 @@ import { AgentAvatar } from "./agent-avatar";
 import { useChatStore } from "@/lib/stores/chat-store";
 import type { ChatMessageItem } from "@/lib/stores/chat-store";
 import { formatTokens } from "@/lib/ai/usage/types";
+import { ADAPT_CLASS, labelHtmlTables } from "@/lib/tables/responsive";
 
 interface ChatMessageProps {
   message: ChatMessageItem;
@@ -73,7 +74,8 @@ export function ChatMessage({ message, contextType }: ChatMessageProps) {
         },
       });
       const result = marked.parse(message.content);
-      return typeof result === "string" ? sanitizeHtml(result) : message.content;
+      // Labels go on after sanitising, which strips data-* attributes.
+      return typeof result === "string" ? labelHtmlTables(sanitizeHtml(result)) : message.content;
     } catch {
       return message.content;
     }
@@ -82,7 +84,10 @@ export function ChatMessage({ message, contextType }: ChatMessageProps) {
   return (
     <div
       className={cn(
+        // The row, not the bubble, is the size container: the bubble is as
+        // wide as its content, which a container cannot be.
         "flex gap-2 px-4 py-2",
+        ADAPT_CLASS,
         isUser ? "justify-end" : "justify-start"
       )}
     >

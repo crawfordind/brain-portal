@@ -21,6 +21,10 @@ import { VoiceInput } from "@/components/ui/voice-input";
 import { SaveStatus } from "@/components/ui/save-status";
 import { addToQueue } from "@/lib/offline/simple-queue";
 import { useAutoSave } from "@/hooks/use-auto-save";
+import { useTemplates } from "@/hooks/use-templates";
+import { UseTemplateDialog } from "@/components/templates/use-template-dialog";
+import { TemplateIcon } from "@/components/templates/template-icon";
+import type { NoteTemplate } from "@/lib/templates/types";
 
 interface Project {
   id: string;
@@ -129,6 +133,11 @@ function NewNoteContent() {
   });
 
   const projects = (projectsData as Project[]) || [];
+
+  // Templates are offered until the person starts typing their own note.
+  const { data: templatesData } = useTemplates();
+  const [templateToUse, setTemplateToUse] = useState<NoteTemplate | null>(null);
+  const showTemplates = !createdNoteId && !title.trim() && !content.trim() && (templatesData?.templates.length ?? 0) > 0;
 
   const handleSave = async () => {
     if (!title.trim()) {
@@ -246,6 +255,38 @@ function NewNoteContent() {
           </Button>
         </div>
       </div>
+
+      {showTemplates && (
+        <section aria-label="Start from a template" className="space-y-2">
+          <p className="bp-eyebrow text-muted-foreground">Or start from a template</p>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:flex-wrap sm:px-0">
+            {templatesData!.templates.slice(0, 6).map((t) => (
+              <Button
+                key={t.id}
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0 md:min-h-9"
+                onClick={() => setTemplateToUse(t)}
+              >
+                <TemplateIcon name={t.icon} className="mr-1.5 h-4 w-4 text-primary" />
+                {t.name}
+              </Button>
+            ))}
+            <Button asChild variant="ghost" className="min-h-11 shrink-0 md:min-h-9">
+              <Link href={projectId ? `/templates?projectId=${encodeURIComponent(projectId)}` : "/templates"}>
+                All templates
+              </Link>
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <UseTemplateDialog
+        template={templateToUse}
+        open={templateToUse !== null}
+        onOpenChange={(open) => !open && setTemplateToUse(null)}
+        defaultProjectId={projectId || null}
+      />
 
       {/* Editor */}
       <MarkdownEditor

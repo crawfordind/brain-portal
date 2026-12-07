@@ -30,6 +30,7 @@ export type NavDestinationId =
   | "journal"
   | "projects"
   | "whiteboards"
+  | "templates"
   | "settings";
 
 export interface NavDestination {
@@ -128,6 +129,13 @@ export const NAV_DESTINATIONS: readonly NavDestination[] = [
     group: "library",
     description: "Boards for every project and note",
     pattern: /^\/(projects|notes)\/[^/]+\/whiteboard$/,
+  },
+  {
+    id: "templates",
+    label: "Templates",
+    href: "/templates",
+    group: "library",
+    description: "Start notes from a ready-made structure",
   },
   {
     id: "settings",
