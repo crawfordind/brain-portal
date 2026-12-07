@@ -86,7 +86,9 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext) {
           title: params.title,
           timeZone: params.time_zone || (await savedTimeZone(userId)),
           stamp: ctx.provenance(),
+          continuePrevious: params.continue_previous !== false,
         });
+        const c = note.continuation;
         return json({
           success: true,
           note_id: note.id,
@@ -94,7 +96,13 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext) {
           title: note.title,
           template: { id: template.id, name: template.name },
           open_url: absoluteUrl(`/notes/${note.slug}`),
-          message: `Created "${note.title}" from the "${template.name}" template.`,
+          continued_from: c ? { note_id: c.from.id, title: c.from.title } : null,
+          carried_over: c?.carried ?? 0,
+          left_behind_finished: c?.dropped ?? 0,
+          last_time_context: c ? c.context : null,
+          message:
+            `Created "${note.title}" from the "${template.name}" template.` +
+            (c ? ` Built on "${c.from.title}": ${c.carried} open item(s) carried over, ${c.dropped} finished left behind.` : ""),
         });
       } catch (error) {
         if (error instanceof TemplateError) return fail(error.message);

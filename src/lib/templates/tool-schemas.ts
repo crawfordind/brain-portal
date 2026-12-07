@@ -27,4 +27,10 @@ export const createNoteFromTemplateShape = {
     .string()
     .optional()
     .describe('The user\'s IANA time zone (e.g. "America/New_York"), so {{date}} is their day. Defaults to their saved notification zone, else UTC.'),
+  continue_previous: z
+    .boolean()
+    .optional()
+    .describe(
+      "Default true: if this template was used before, build on the last note made from it (unfinished checklist items and open table rows carried into their sections, finished ones left out, a short 'Last time' line under each section). Set false for a blank copy."
+    ),
 };

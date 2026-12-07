@@ -189,7 +189,7 @@ export const TOOLS: ToolSpec[] = [
   {
     name: "create_note_from_template",
     description:
-      'Create a note from a template, e.g. "start this week\'s ops meeting notes". Dates are filled for today in the user\'s zone; answers fill the blanks.',
+      'Create a note from a template, e.g. "start this week\'s ops meeting notes". Dates are filled for today in the user\'s zone; answers fill the blanks. If the template was used before, the note picks up where the last one left off: open items carried over, finished ones left behind.',
     scope: "notes:write",
     category: "notes",
     inputSchema: z.object(createNoteFromTemplateShape),

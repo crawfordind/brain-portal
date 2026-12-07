@@ -21,6 +21,9 @@ vi.mock("@/lib/db/client", () => {
 
 vi.mock("@/lib/ai/embeddings", () => ({ findSimilarToText: vi.fn(async () => []) }));
 
+const { completeMessages } = vi.hoisted(() => ({ completeMessages: vi.fn() }));
+vi.mock("@/lib/ai/client", () => ({ completeMessages }));
+
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -38,6 +41,7 @@ import {
   updateTemplate,
 } from "@/lib/templates/store";
 import { findBuiltinTemplate } from "@/lib/templates/builtins";
+import { markdownToHtml } from "@/lib/markdown/utils";
 import { registerAllTools } from "@/mcp/tools";
 import { createToolContext } from "@/mcp/guard";
 import { resetRateLimits } from "@/mcp/rate-limit";
@@ -172,6 +176,98 @@ describe("making notes", () => {
     expect(t.basedOn).toBe("n1");
     expect(t.projectId).toBe("p1");
     await expect(templateFromNote(OTHER, "n1")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("picking up where the last one left off", () => {
+  const ops = () => findBuiltinTemplate(OPS)!;
+
+  /** Make last week's note and fill it in the way the editor saves it (HTML). */
+  async function lastWeek(user = OWNER) {
+    const first = await createNoteFromTemplate(user, ops(), { now: new Date("2026-11-30T15:00:00Z"), timeZone: "UTC" });
+    const row = (await testDb.execute({ sql: "SELECT content FROM notes WHERE id = ?", args: [first.id] })).rows[0];
+    const filled = String(row.content)
+      .replace("_Injuries, near misses, hazards found this week, and any corrective actions still open._", "Wet floor at dock 3.")
+      .replace(
+        "| _e.g. HVAC unit 2_ | _Filter change overdue_ | _Open_ | _Name_ | _Date_ |",
+        "| HVAC unit 2 | Filter overdue | Open | Lee | Dec 4 |\n| Dock door | Sensor | Done | Ana | Dec 1 |"
+      )
+      .replace("- [ ] _Owner · task · due date_", "- [ ] Sam · renew fire permit\n- [x] Ana · post rota");
+    await testDb.execute({
+      sql: "UPDATE notes SET content = ?, created_at = '2026-11-30 15:00:00' WHERE id = ?",
+      args: [markdownToHtml(filled), first.id],
+    });
+    return first;
+  }
+
+  beforeEach(() => {
+    completeMessages.mockReset();
+    completeMessages.mockResolvedValue({
+      content: JSON.stringify({
+        sections: [
+          { heading: "1\\. Safety and incidents", context: "Wet floor at dock 3 was reported." },
+          { heading: "Made up", context: "Ignored." },
+        ],
+      }),
+    });
+  });
+
+  it("carries open items into the next note, leaves finished ones, and adds the AI's context", async () => {
+    const first = await lastWeek();
+    const note = await createNoteFromTemplate(OWNER, ops(), { now: new Date("2026-12-07T15:00:00Z"), timeZone: "UTC" });
+    expect(note.continuation).toMatchObject({ from: { id: first.id }, carried: 2, dropped: 2 });
+    const row = (await testDb.execute({ sql: "SELECT content, metadata FROM notes WHERE id = ?", args: [note.id] })).rows[0];
+    const content = String(row.content);
+    expect(content).toContain(`(/notes/${first.slug})`);
+    expect(content).toContain("- [ ] Sam · renew fire permit _(open since Nov 30)_");
+    expect(content).toContain("| HVAC unit 2 |");
+    expect(content).not.toContain("post rota");
+    expect(content).not.toContain("Dock door");
+    expect(JSON.parse(String(row.metadata)).template.continued_from).toBe(first.id);
+    // The model is billed to the owner and labelled in the usage log.
+    expect(completeMessages.mock.calls[0][1]).toMatchObject({ userId: OWNER, slot: "fast" });
+  });
+
+  it("puts the model's lines under matching headings only", async () => {
+    await lastWeek();
+    const note = await createNoteFromTemplate(OWNER, ops(), { timeZone: "UTC" });
+    const content = String((await testDb.execute({ sql: "SELECT content FROM notes WHERE id = ?", args: [note.id] })).rows[0].content);
+    expect(content).toContain("## 1. Safety and incidents\n> **Last time:** Wet floor at dock 3 was reported.");
+    expect(content).not.toContain("Ignored.");
+    expect(note.continuation?.context).toMatchObject({ status: "added", added: 1 });
+    // Only what was written reached the model: the empty sections did not.
+    const prompt = String(completeMessages.mock.calls[0][0][1].content);
+    expect(prompt).toContain("Wet floor at dock 3");
+    expect(prompt).not.toContain("Staffing and scheduling");
+  });
+
+  it("still makes the note, and says why, when the AI is unavailable", async () => {
+    await lastWeek();
+    completeMessages.mockRejectedValue(new Error("401 No auth credentials found"));
+    const note = await createNoteFromTemplate(OWNER, ops(), { timeZone: "UTC" });
+    expect(note.continuation?.carried).toBe(2);
+    expect(note.continuation?.context.status).toBe("skipped");
+    expect(note.continuation?.context.reason).toBeTruthy();
+  });
+
+  it("can be turned off, and never reads another account's or an archived note", async () => {
+    const first = await lastWeek();
+    const blank = await createNoteFromTemplate(OWNER, ops(), { continuePrevious: false });
+    expect(blank.continuation).toBeNull();
+    await testDb.execute({ sql: "DELETE FROM notes WHERE id = ?", args: [blank.id] });
+
+    expect((await createNoteFromTemplate(OTHER, ops(), {})).continuation).toBeNull();
+
+    await testDb.execute({ sql: "UPDATE notes SET is_archived = 1 WHERE user_id = ?", args: [OWNER] });
+    expect((await createNoteFromTemplate(OWNER, ops(), {})).continuation).toBeNull();
+    expect(first.id).toBeTruthy();
+  });
+
+  it("follows a built-in into the copy customised from it", async () => {
+    await lastWeek();
+    const copy = await duplicateTemplate(OWNER, OPS);
+    const note = await createNoteFromTemplate(OWNER, copy, { timeZone: "UTC" });
+    expect(note.continuation?.carried).toBe(2);
   });
 });
 

@@ -19,6 +19,7 @@ import {
 import { BUILTIN_TEMPLATES, findBuiltinTemplate } from "./builtins";
 import { renderTemplate } from "./engine";
 import { isMissingTemplatesTable } from "./schema";
+import { continueFromPrevious, type Continuation } from "./continue";
 import {
   TEMPLATE_ICONS,
   TEMPLATE_LIMITS,
@@ -256,6 +257,13 @@ export interface UseTemplateOptions {
   now?: Date;
   /** Who wrote it, for MCP keys. Omitted for the person themself. */
   stamp?: ProvenanceStamp;
+  /**
+   * Build on the last note made from this template: open items carried over,
+   * finished ones left behind (see `continue.ts`). On unless set false.
+   */
+  continuePrevious?: boolean;
+  /** Ask the model for a "Last time" line per section. On unless set false. */
+  useAi?: boolean;
 }
 
 function slugify(title: string): string {
@@ -290,7 +298,13 @@ export async function createNoteFromTemplate(
   userId: string,
   template: NoteTemplate,
   options: UseTemplateOptions = {}
-): Promise<{ id: string; slug: string; title: string; projectId: string | null }> {
+): Promise<{
+  id: string;
+  slug: string;
+  title: string;
+  projectId: string | null;
+  continuation: Continuation | null;
+}> {
   const requestedProject = options.projectId === undefined ? template.projectId : options.projectId;
   const project = await ownedProject(userId, requestedProject ?? null);
   if (requestedProject && !project && options.projectId) {
@@ -305,8 +319,22 @@ export async function createNoteFromTemplate(
   });
   const title = (options.title ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || rendered.title;
   const slug = await uniqueSlug(userId, slugify(title));
-  const local = processLocally(rendered.content);
-  const metadata = JSON.stringify({ template: { id: template.id, name: template.name } });
+  const built =
+    options.continuePrevious === false
+      ? { content: rendered.content, continuation: null }
+      : await continueFromPrevious(userId, template, rendered.content, {
+          timeZone: options.timeZone ?? undefined,
+          useAi: options.useAi,
+        });
+  const content = built.content;
+  const local = processLocally(content);
+  const metadata = JSON.stringify({
+    template: {
+      id: template.id,
+      name: template.name,
+      ...(built.continuation ? { continued_from: built.continuation.from.id } : {}),
+    },
+  });
 
   // Only columns every database has (the base schema). The sweeper indexes
   // the note from its content, so no processing flag is needed here.
@@ -316,7 +344,7 @@ export async function createNoteFromTemplate(
     project?.id ?? null,
     title,
     slug,
-    rendered.content,
+    content,
     local.contentPlain,
     "note",
     local.structure.wordCount,
@@ -341,5 +369,11 @@ export async function createNoteFromTemplate(
     ).catch(() => null);
   }
 
-  return { id: String(note.id), slug: String(note.slug), title, projectId: project?.id ?? null };
+  return {
+    id: String(note.id),
+    slug: String(note.slug),
+    title,
+    projectId: project?.id ?? null,
+    continuation: built.continuation,
+  };
 }

@@ -8,8 +8,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -34,6 +35,29 @@ import { TEMPLATES_KEY, browserTimeZone } from "@/hooks/use-templates";
 import { renderTemplate, templateFields, templateOutline } from "@/lib/templates/engine";
 import type { NoteTemplate } from "@/lib/templates/types";
 import { TemplateIcon } from "./template-icon";
+
+interface PreviousSummary {
+  from: { id: string; slug: string; title: string; createdAt: string };
+  openItems: number;
+}
+
+interface ContinuationResult {
+  carried: number;
+  dropped: number;
+  context: { status: "added" | "none" | "skipped"; added: number; reason?: string };
+}
+
+/** One line for the toast: what was carried, and whether the AI lines made it. */
+function continuationSummary(c: ContinuationResult | null | undefined): string | undefined {
+  if (!c) return undefined;
+  const parts = [
+    c.carried ? `${c.carried} open item${c.carried === 1 ? "" : "s"} carried over` : "Nothing open to carry over",
+  ];
+  if (c.dropped) parts.push(`${c.dropped} finished left behind`);
+  if (c.context.status === "added") parts.push(`context added to ${c.context.added} section${c.context.added === 1 ? "" : "s"}`);
+  if (c.context.status === "skipped" && c.context.reason) parts.push(`no AI context: ${c.context.reason}`);
+  return parts.join(" · ") + ".";
+}
 
 interface UseTemplateDialogProps {
   template: NoteTemplate | null;
@@ -80,6 +104,19 @@ function UseTemplateForm({
   const [title, setTitle] = useState<string | null>(null); // null = follow the template
   const [projectId, setProjectId] = useState<string>(defaultProjectId ?? template.projectId ?? "");
   const [creating, setCreating] = useState(false);
+  const [buildOn, setBuildOn] = useState(true);
+
+  // The last note made from this template, if any: the new one builds on it.
+  const { data: previous } = useQuery({
+    queryKey: [...TEMPLATES_KEY, template.id, "previous"],
+    queryFn: async (): Promise<PreviousSummary | null> => {
+      const res = await fetch(`/api/templates/${encodeURIComponent(template.id)}/use`);
+      if (!res.ok) return null;
+      return ((await res.json()) as { previous: PreviousSummary | null }).previous;
+    },
+    staleTime: 30_000,
+  });
+  const continuing = Boolean(previous) && buildOn;
 
   const projectName = projects?.find((p) => p.id === projectId)?.name ?? null;
   const suggestedTitle = useMemo(
@@ -105,6 +142,7 @@ function UseTemplateForm({
           timeZone: browserTimeZone(),
           projectId: projectId || null,
           title: title ?? undefined,
+          continuePrevious: buildOn,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -112,7 +150,7 @@ function UseTemplateForm({
       queryClient.invalidateQueries({ queryKey: ["notes"] });
       queryClient.invalidateQueries({ queryKey: ["stream"] });
       queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY });
-      toast.success(`Created "${data.note.title}"`);
+      toast.success(`Created "${data.note.title}"`, { description: continuationSummary(data.note.continuation) });
       onDone();
       router.push(`/notes/${data.note.slug}`);
     } catch (error) {
@@ -188,13 +226,34 @@ function UseTemplateForm({
         </Select>
       </div>
 
+      {previous && (
+        <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
+          <div className="flex items-start gap-3">
+            <History className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <Label htmlFor="tpl-build-on" className="font-medium">
+                Pick up where the last one left off
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                From <span className="font-medium text-foreground">{previous.from.title}</span>.{" "}
+                {previous.openItems > 0
+                  ? `${previous.openItems} open item${previous.openItems === 1 ? "" : "s"} carry over; finished ones are left behind.`
+                  : "Nothing was left open."}{" "}
+                AI adds a short &ldquo;Last time&rdquo; note under each section.
+              </p>
+            </div>
+            <Switch id="tpl-build-on" checked={buildOn} onCheckedChange={setBuildOn} className="mt-0.5" />
+          </div>
+        </div>
+      )}
+
       <DialogFooter className="gap-2 sm:gap-0">
         <Button type="button" variant="outline" onClick={onDone} className="min-h-11 md:min-h-9">
           Cancel
         </Button>
         <Button type="submit" disabled={creating} className="min-h-11 md:min-h-9">
           {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Create note
+          {creating && continuing ? "Reading last time…" : "Create note"}
         </Button>
       </DialogFooter>
     </form>

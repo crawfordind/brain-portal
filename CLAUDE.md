@@ -505,6 +505,22 @@ brief, incident report, decision record). Code: `src/lib/templates/`
 - **Using one** (`POST /api/templates/[id]/use`, MCP
   `create_note_from_template`) writes an ordinary note with
   `metadata.template`; the sweeper indexes it like any other.
+- **The next one picks up where the last left off** (`continue.ts`, rules in
+  `carry.ts`, pure). Using a template that was used before finds the newest
+  live note made from it (or from the built-in it was customised from) and:
+  moves unticked checklist items and table rows whose status column is not a
+  finished word into the same section (open "Action items" go to "Last
+  week's action items"), stamps each `(open since <date>)` once, drops
+  finished ones, replaces the placeholders they fill, and keeps anything
+  whose heading is gone under "Carried over". Tables without a status column
+  are never carried. On by default; the dialog's switch and MCP
+  `continue_previous: false` turn it off.
+- **The model only writes context.** One fast-slot call reads the sections
+  that have real writing and returns a "Last time:" line per heading, placed
+  by rules (`insertSectionContext`, matched by `sectionKey`; unknown headings
+  are dropped). It never decides what carries over. No key, an error or a
+  20s timeout makes the note without those lines and says why
+  (`continuation.context`), billed to the owner.
 - **The editor** (`/templates/new`) writes the markdown for you: Insert
   Section, Filler, Checklist, Table, date variables and named blanks, with a
   Preview of today's note.
