@@ -63,6 +63,28 @@ function createTurndownService(): TurndownService {
     },
   });
 
+  // Tables → GFM pipe tables. Turndown has no table rule, so without this a
+  // table came out as one cell per paragraph and its shape was lost (in
+  // exports, "Save as template", and anything reading a note back as markdown).
+  td.addRule("table", {
+    filter: "table",
+    replacement(_content, node) {
+      const rows = Array.from((node as HTMLElement).querySelectorAll("tr"));
+      if (rows.length === 0) return "";
+      const cell = (el: Element) =>
+        td
+          .turndown((el as HTMLElement).innerHTML)
+          .replace(/\n+/g, " ")
+          .replace(/\|/g, "\\|")
+          .trim();
+      const grid = rows.map((row) => Array.from(row.children).filter((c) => /^T[HD]$/.test(c.nodeName)).map(cell));
+      const width = Math.max(...grid.map((r) => r.length), 1);
+      const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? "").join(" | ")} |`;
+      const [head, ...body] = grid;
+      return `\n\n${[line(head), line(Array(width).fill("---")), ...body.map(line)].join("\n")}\n\n`;
+    },
+  });
+
   // Figures: <figure><img src="..."><figcaption>text</figcaption></figure> → ![text](url)
   td.addRule("figure", {
     filter: "figure",

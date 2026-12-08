@@ -49,6 +49,7 @@ import {
   Users,
   X,
   LayoutDashboard,
+  LayoutTemplate,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -128,6 +129,23 @@ export default function NoteDetailPage() {
   const sharedBy = (data?.access?.via === "share" ? data.access.sharedBy : null) as
     | { email: string; name: string | null }
     | null;
+
+  const saveAsTemplate = async () => {
+    if (!note) return;
+    const res = await fetch("/api/templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fromNoteId: note.id }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(body.error || "Could not make a template from this note.");
+      return;
+    }
+    queryClient.invalidateQueries({ queryKey: ["templates"] });
+    toast.success("Template saved. Tidy it up, then use it from Templates.");
+    router.push(`/templates/${body.template.id}`);
+  };
 
   const leaveSharedNote = async () => {
     if (!note) return;
@@ -519,6 +537,13 @@ export default function NoteDetailPage() {
                     <DropdownMenuSeparator />
                   </>
                 )}
+                {/* Anyone who can read a note may reuse its structure; the
+                    template is a copy and the note is not changed. */}
+                <DropdownMenuItem onClick={() => saveAsTemplate()}>
+                  <LayoutTemplate className="h-4 w-4 mr-2" />
+                  Save as template
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 {/* Owner-only: every action below is served by an owner-only
                     endpoint, so offering them to a project editor or a share
                     recipient only produced errors. */}

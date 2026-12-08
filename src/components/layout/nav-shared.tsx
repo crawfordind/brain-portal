@@ -17,6 +17,7 @@ import {
   FolderKanban,
   Gauge,
   LayoutDashboard,
+  LayoutTemplate,
   Settings,
   Sparkles,
   type LucideIcon,
@@ -45,6 +46,7 @@ export const NAV_ICONS: Record<NavDestinationId, LucideIcon> = {
   journal: BookOpen,
   projects: FolderKanban,
   whiteboards: LayoutDashboard,
+  templates: LayoutTemplate,
   settings: Settings,
 };
 

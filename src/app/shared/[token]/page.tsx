@@ -5,6 +5,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import DOMPurify from "dompurify";
 import { parseHTML } from "linkedom";
 import { prepareSharedHtml, sharedExcerpt } from "@/lib/sharing/render";
+import { ADAPT_CLASS, labelHtmlTables } from "@/lib/tables/responsive";
 
 const { window: linkedomWindow } = parseHTML("");
 const purify = DOMPurify(linkedomWindow as unknown as Window & typeof globalThis);
@@ -128,7 +129,7 @@ export default async function SharedNotePage({
   }
 
   const title = note.title || "Untitled Note";
-  const renderedContent = sanitizeHtml(prepareSharedHtml(note.content));
+  const renderedContent = labelHtmlTables(sanitizeHtml(prepareSharedHtml(note.content)));
 
   return (
     <div
@@ -155,7 +156,7 @@ export default async function SharedNotePage({
           </header>
 
           <div
-            className="prose lg:prose-lg max-w-none leading-relaxed"
+            className={`prose lg:prose-lg max-w-none leading-relaxed ${ADAPT_CLASS}`}
             dangerouslySetInnerHTML={{ __html: renderedContent }}
           />
         </article>

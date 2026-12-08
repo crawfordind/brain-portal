@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { marked } from 'marked';
 import { cn } from '@/lib/utils';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { ADAPT_CLASS, labelHtmlTables } from '@/lib/tables/responsive';
 
 interface MarkdownRendererProps {
   content: string;
@@ -38,7 +39,8 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
 
       // Parse synchronously (default behavior) and ensure it's a string
       const result = marked.parse(cleanContent);
-      return typeof result === 'string' ? sanitizeHtml(result) : cleanContent;
+      // Labels go on after sanitising, which strips data-* attributes.
+      return typeof result === 'string' ? labelHtmlTables(sanitizeHtml(result)) : cleanContent;
     } catch (error) {
       console.error('Markdown parsing error:', error);
       // Sanitize even the fallback. Returning raw `content` here put
@@ -52,6 +54,7 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
     <div
       className={cn(
         'prose prose-slate dark:prose-invert max-w-none',
+        ADAPT_CLASS,
         'prose-headings:font-semibold prose-headings:tracking-tight',
         'prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:font-mono prose-code:text-sm',
         'prose-pre:bg-muted prose-pre:border prose-pre:border-border',

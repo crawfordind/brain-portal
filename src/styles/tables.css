@@ -1,0 +1,151 @@
+/*
+ * Tables that read on a phone (src/lib/tables/responsive.ts).
+ *
+ * Any element holding rendered tables carries `.bp-tables-adapt` and becomes a
+ * size container. When that container is narrow (a phone, a chat panel), a
+ * table marked `.bp-table-stack` turns each row into a card: the first cell is
+ * the card's heading and every other cell sits indented beneath it, its column
+ * name (`data-label`) on the left. Wider containers keep the ordinary grid.
+ *
+ * The editor marks its tables with decorations, so the class lands on the
+ * table's wrapper there (`.bp-table-stack > table`); the read-only renderers
+ * put it on the table itself. Both are matched.
+ *
+ * Unlayered on purpose: the editor's own table rules in globals.css are
+ * unlayered too, and a layered rule would lose to them whatever its
+ * specificity. `tr:nth-child(n)` only raises specificity (over the zebra rows,
+ * and on the header row over the card rule).
+ */
+
+.bp-tables-adapt {
+  container-type: inline-size;
+}
+
+@container (max-width: 36rem) {
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 1rem 0;
+    border: 0;
+    background: none;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) > colgroup {
+    display: none;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) > :is(thead, tbody, tfoot) {
+    display: block;
+  }
+
+  /* The editor's wrapper drew the grid's frame; the cards draw their own. */
+  .tableWrapper.bp-table-stack,
+  .tableWrapper:has(> table.bp-table-stack) {
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+    margin: 1rem 0;
+  }
+
+  .bp-tables-adapt .bp-table-stack .column-resize-handle {
+    display: none;
+  }
+
+  /* Every cell names its column, so the header row is redundant. */
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) tr.bp-table-head:nth-child(n) {
+    display: none;
+  }
+
+  /* One card per row. */
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) tr:nth-child(n) {
+    display: block;
+    margin: 0 0 0.75rem;
+    padding: 0.25rem 0.875rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) tr:nth-child(n):last-child {
+    margin-bottom: 0;
+  }
+
+  /* A cell: label on the left, value indented beside it. */
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th) {
+    --bp-label-w: 7.5rem;
+    display: flow-root;
+    width: auto !important;
+    min-width: 0;
+    padding: 0.4375rem 0 0.4375rem var(--bp-label-w);
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: 400;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th)::before {
+    content: attr(data-label);
+    float: left;
+    width: calc(var(--bp-label-w) - 0.75rem);
+    margin-left: calc(-1 * var(--bp-label-w));
+    padding-top: 0.125rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  /* The first cell is the card's heading, not a labelled field. */
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) tr > :is(td, th):first-child {
+    display: block;
+    padding: 0.5rem 0;
+    border-top: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) tr > :is(td, th):first-child::before,
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th):not([data-label])::before {
+    content: none;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th):not([data-label]) {
+    padding-left: 0;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th) > :first-child {
+    margin-top: 0;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th) > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+/* Very narrow (a split-screen phone): the label goes above its value. */
+@container (max-width: 20rem) {
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th) {
+    padding-left: 0.75rem;
+  }
+
+  .bp-tables-adapt :is(table.bp-table-stack, .bp-table-stack > table) :is(td, th)::before {
+    float: none;
+    display: block;
+    width: auto;
+    margin-left: -0.75rem;
+    padding: 0 0 0.125rem;
+  }
+}

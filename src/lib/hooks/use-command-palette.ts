@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   BookOpen,
   LayoutDashboard,
+  LayoutTemplate,
   type LucideIcon
 } from 'lucide-react';
 import type { CommandResult } from '@/lib/stores/command-store';
@@ -52,6 +53,21 @@ export function useCommandPalette() {
 
   const commands: UnifiedCommand[] = useMemo(() => [
     // CREATION COMMANDS
+    // Before 'create-note', whose voice pattern would otherwise read
+    // "new note from template" as a note titled "from template".
+    {
+      id: 'note-from-template',
+      voiceTriggers: ['new note from template', 'use template', 'open templates'],
+      voicePattern: /(?:(?:new|create)\s+(?:a\s+)?note\s+from\s+(?:a\s+)?template|use\s+(?:a\s+)?template|(?:go\s+to|open|show)\s+(?:the\s+)?templates?)/i,
+      keywords: ['template', 'templates', 'meeting', 'agenda', 'form', 'structure', 'note'],
+      label: 'New Note from Template',
+      description: 'Meeting notes, ops meetings, briefs and your own templates',
+      icon: LayoutTemplate,
+      category: 'creation',
+      handler: () => {
+        router.push('/templates');
+      },
+    },
     {
       id: 'create-note',
       voiceTriggers: ['new note', 'create note'],

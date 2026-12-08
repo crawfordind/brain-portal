@@ -17,6 +17,7 @@
  */
 
 import { z } from "zod";
+import { createNoteFromTemplateShape, listTemplatesShape } from "@/lib/templates/tool-schemas";
 import {
   createOperationalItemShape,
   getAutomationHealthShape,
@@ -175,6 +176,24 @@ export const TOOLS: ToolSpec[] = [
     category: "notes",
     inputSchema: z.object(listSharedNotesShape),
     example: { limit: 20 },
+  },
+  {
+    name: "list_templates",
+    description:
+      "Note templates this account can use (built-in and its own), with their sections and the blanks each asks for.",
+    scope: "notes:read",
+    category: "notes",
+    inputSchema: z.object(listTemplatesShape),
+    example: {},
+  },
+  {
+    name: "create_note_from_template",
+    description:
+      'Create a note from a template, e.g. "start this week\'s ops meeting notes". Dates are filled for today in the user\'s zone; answers fill the blanks. If the template was used before, the note picks up where the last one left off: open items carried over, finished ones left behind.',
+    scope: "notes:write",
+    category: "notes",
+    inputSchema: z.object(createNoteFromTemplateShape),
+    example: { template: "Weekly operations meeting", values: { Attendees: "Sam, Alex" } },
   },
 
   // ─── Tasks ─────────────────────────────────────────────
