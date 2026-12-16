@@ -96,7 +96,7 @@
     "file-type": "^22.1.0",
     "framer-motion": "^12.29.2",
     "gray-matter": "^4.0.3",
-    "isomorphic-dompurify": "^3.7.1",
+    "isomorphic-dompurify": "2.26.0",
     "jszip": "^3.10.1",
     "linkedom": "^0.18.12",
     "lucide-react": "^0.562.0",
